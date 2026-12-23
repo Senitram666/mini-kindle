@@ -1,0 +1,2351 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Gerador de Páginas - Mini Kindle Chaveiro</title>
+  
+  <!-- Fontes Google para tipografia realista de Kindle (Bookerly-like serif e sans) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;0,7..72,700;1,7..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Bibliotecas externas para 3D via CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <style>
+    /* ========================================================
+       SISTEMA DE CORES E TEMAS (CLARO / ESCURO / AUTO-SISTEMA)
+       ======================================================== */
+    :root {
+      --primary: #2d5a43;
+      --primary-hover: #234734;
+      --accent: #d97736;
+      --accent-hover: #c36528;
+      
+      /* Cores de carcaça comuns do Kindle */
+      --kindle-sage: #5f7467;
+      --kindle-charcoal: #252629;
+      --kindle-denim: #3c4c5a;
+      --kindle-lavender: #7a7387;
+
+      /* Variáveis de Tema Padrão: Modo Claro */
+      --bg-body: #f4f6f9;
+      --bg-card: #ffffff;
+      --bg-input: #f0f2f5;
+      --border: #d0d7de;
+      --text-main: #1a1f2c;
+      --text-muted: #57606a;
+      --banner-bg: #eef2f8;
+      --banner-border: #cbd5e1;
+      --modal-bg: #ffffff;
+      --canvas-bg: radial-gradient(circle at center, #cbd5e1 0%, #94a3b8 100%);
+      --shadow-card: 0 4px 16px rgba(0,0,0,0.08);
+      --btn-sec-bg: #e2e8f0;
+      --btn-sec-hover: #cbd5e1;
+      --card-hover-border: #94a3b8;
+    }
+
+    /* Padrão Automático: detecta se o SO está em Dark Mode */
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg-body: #121417;
+        --bg-card: #1e2229;
+        --bg-input: #282d37;
+        --border: #363c48;
+        --text-main: #f1f3f7;
+        --text-muted: #9aa2b1;
+        --banner-bg: #181c24;
+        --banner-border: #2e3646;
+        --modal-bg: #1e2229;
+        --canvas-bg: radial-gradient(circle at center, #232730 0%, #111317 100%);
+        --shadow-card: 0 8px 24px rgba(0,0,0,0.25);
+        --btn-sec-bg: #282d37;
+        --btn-sec-hover: #333a46;
+        --card-hover-border: #4a5464;
+      }
+    }
+
+    /* Forçar Modo Escuro */
+    [data-theme="dark"] {
+      --bg-body: #121417 !important;
+      --bg-card: #1e2229 !important;
+      --bg-input: #282d37 !important;
+      --border: #363c48 !important;
+      --text-main: #f1f3f7 !important;
+      --text-muted: #9aa2b1 !important;
+      --banner-bg: #181c24 !important;
+      --banner-border: #2e3646 !important;
+      --modal-bg: #1e2229 !important;
+      --canvas-bg: radial-gradient(circle at center, #232730 0%, #111317 100%) !important;
+      --shadow-card: 0 8px 24px rgba(0,0,0,0.25) !important;
+      --btn-sec-bg: #282d37 !important;
+      --btn-sec-hover: #333a46 !important;
+      --card-hover-border: #4a5464 !important;
+    }
+
+    /* Forçar Modo Claro */
+    [data-theme="light"] {
+      --bg-body: #f4f6f9 !important;
+      --bg-card: #ffffff !important;
+      --bg-input: #f0f2f5 !important;
+      --border: #d0d7de !important;
+      --text-main: #1a1f2c !important;
+      --text-muted: #57606a !important;
+      --banner-bg: #eef2f8 !important;
+      --banner-border: #cbd5e1 !important;
+      --modal-bg: #ffffff !important;
+      --canvas-bg: radial-gradient(circle at center, #cbd5e1 0%, #94a3b8 100%) !important;
+      --shadow-card: 0 4px 16px rgba(0,0,0,0.08) !important;
+      --btn-sec-bg: #e2e8f0 !important;
+      --btn-sec-hover: #cbd5e1 !important;
+      --card-hover-border: #94a3b8 !important;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: var(--bg-body);
+      color: var(--text-main);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      transition: background-color 0.25s ease, color 0.25s ease;
+    }
+
+    /* Top Navigation */
+    header {
+      background: var(--bg-card);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 28px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 36px;
+      height: 48px;
+      background: var(--primary);
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      box-shadow: 0 4px 10px rgba(0,0,0,0.25);
+      position: relative;
+    }
+
+    .brand-icon::after {
+      content: '';
+      position: absolute;
+      top: 4px;
+      left: 4px;
+      width: 5px;
+      height: 5px;
+      background: var(--bg-card);
+      border-radius: 50%;
+    }
+
+    .brand-text h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+    }
+
+    .brand-text p {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .actions-bar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    /* Controles de Preferência (Tema e Idioma) */
+    .prefs-container {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .nav-control {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--btn-sec-bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 4px 8px;
+      transition: all 0.2s;
+    }
+
+    .nav-control:hover {
+      border-color: var(--card-hover-border);
+    }
+
+    .control-emoji {
+      font-size: 0.95rem;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .nav-select {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      font-size: 0.82rem;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      padding: 4px 2px;
+      outline: none;
+    }
+
+    .nav-select option {
+      background: var(--bg-card);
+      color: var(--text-main);
+    }
+
+    /* Buttons */
+    .btn {
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      font-size: 0.86rem;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      transition: all 0.2s ease;
+      font-family: inherit;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: white;
+    }
+    .btn-primary:hover {
+      background: var(--primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-accent {
+      background: var(--accent);
+      color: white;
+    }
+    .btn-accent:hover {
+      background: var(--accent-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      background: var(--btn-sec-bg);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover {
+      background: var(--btn-sec-hover);
+    }
+
+    .btn-danger {
+      background: transparent;
+      color: #e04848;
+      border: 1px solid rgba(224, 72, 72, 0.3);
+    }
+    .btn-danger:hover {
+      background: rgba(224, 72, 72, 0.12);
+    }
+
+    /* Botões de Download STL */
+    .btn-download-stl {
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      color: white;
+    }
+
+    .btn-v1 {
+      background: #334155;
+      border: 1px solid #475569;
+    }
+    .btn-v1:hover {
+      background: #475569;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+    }
+
+    .btn-v2 {
+      background: #1e3a8a;
+      border: 1px solid #3b82f6;
+    }
+    .btn-v2:hover {
+      background: #2563eb;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(37,99,235,0.35);
+    }
+
+    .stl-downloads-bar {
+      background: var(--banner-bg);
+      border: 1px solid var(--banner-border);
+      border-radius: 12px;
+      padding: 14px 20px;
+      margin-bottom: 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 16px;
+      box-shadow: var(--shadow-card);
+      transition: background-color 0.25s ease, border-color 0.25s ease;
+    }
+
+    .stl-info-title {
+      font-size: 0.95rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--text-main);
+    }
+
+    .stl-info-desc {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 4px;
+    }
+
+    .stl-buttons-group {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    /* Main Container */
+    main {
+      flex: 1;
+      padding: 24px 28px;
+      max-width: 1400px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .grid-kindles {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(430px, 1fr));
+      gap: 24px;
+      margin-top: 20px;
+    }
+
+    /* Kindle Editor Card */
+    .kindle-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 20px;
+      display: flex;
+      gap: 20px;
+      box-shadow: var(--shadow-card);
+      transition: border-color 0.2s, background-color 0.25s, box-shadow 0.25s;
+    }
+
+    .kindle-card:hover {
+      border-color: var(--card-hover-border);
+    }
+
+    /* Visual Kindle Simulation (2D Front View) */
+    .kindle-mockup-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    /* Proporção 38mm x 55mm = aspect 1.447 */
+    .kindle-mockup {
+      width: 152px;
+      height: 220px;
+      background: var(--kindle-sage);
+      border-radius: 12px;
+      position: relative;
+      box-shadow: 0 8px 20px rgba(0,0,0,0.35), inset 0 1px 2px rgba(255,255,255,0.2), inset 0 -2px 4px rgba(0,0,0,0.4);
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      user-select: none;
+      transition: background 0.3s;
+    }
+
+    /* Keychain Hole (vê o fundo da página) */
+    .kindle-hole {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      width: 14px;
+      height: 14px;
+      background: var(--bg-body);
+      border-radius: 50%;
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.65), 0 1px 1px rgba(255,255,255,0.15);
+      transition: background 0.25s;
+    }
+
+    /* Screen Recess (Rebaixo 30mm x 35mm) */
+    .kindle-screen-pocket {
+      width: 120px;
+      height: 140px;
+      margin-top: 18px;
+      background: #fbfbfb;
+      border-radius: 6px;
+      box-shadow: inset 0 2px 5px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(0,0,0,0.3);
+      padding: 8px 6px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      color: #1a1a1a;
+      position: relative;
+    }
+
+    /* Conteúdo da Página do Kindle */
+    .page-title {
+      font-family: 'Literata', serif;
+      font-weight: 700;
+      font-size: 11px;
+      text-align: center;
+      margin-bottom: 5px;
+      line-height: 1.2;
+      color: #111;
+    }
+
+    .page-body-container {
+      flex: 1;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .page-text {
+      font-family: 'Literata', serif;
+      font-size: 7.2px;
+      line-height: 1.35;
+      color: #222;
+      text-align: justify;
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Pauta Simulada no Mockup */
+    .mockup-pauta-container {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 6px;
+      flex: 1;
+      overflow: hidden;
+    }
+
+    .mockup-pauta-line {
+      width: 100%;
+      height: 0;
+      border-bottom: 1.2px solid #222;
+      box-sizing: border-box;
+    }
+
+    .mockup-pauta-container.full-pauta {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      margin-top: 0;
+      z-index: 1;
+    }
+    .mockup-pauta-container.full-pauta .mockup-pauta-line {
+      border-bottom: 1px dashed #b5bac2;
+    }
+
+    /* Kindle Lower Chin & Logo */
+    .kindle-chin {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+    }
+
+    .kindle-logo-deboss {
+      font-family: 'Amazon Ember', 'Arial Black', sans-serif;
+      font-weight: 900;
+      font-size: 13px;
+      letter-spacing: -0.5px;
+      color: rgba(0,0,0,0.38);
+      text-shadow: 0 1px 1px rgba(255,255,255,0.18), 0 -1px 1px rgba(0,0,0,0.4);
+      margin-top: 3px;
+    }
+
+    /* Color Swatches */
+    .color-picker-mini {
+      display: flex;
+      gap: 6px;
+      margin-top: 4px;
+    }
+
+    .swatch {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid transparent;
+      transition: transform 0.15s;
+    }
+    .swatch:hover {
+      transform: scale(1.15);
+    }
+    .swatch.active {
+      border-color: white;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.3);
+    }
+
+    /* Form Inputs Column */
+    .kindle-form {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .form-group label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .form-row-switches {
+      display: flex;
+      gap: 16px;
+      align-items: center;
+      flex-wrap: wrap;
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .switch-label input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    input[type="text"], textarea, select {
+      background: var(--bg-input);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text-main);
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      font-family: inherit;
+      outline: none;
+      transition: border-color 0.2s, background-color 0.25s;
+    }
+
+    input[type="text"]:focus, textarea:focus, select:focus {
+      border-color: var(--primary);
+    }
+
+    textarea {
+      resize: vertical;
+      min-height: 75px;
+      line-height: 1.4;
+    }
+
+    .card-footer-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+    }
+
+    /* Modal 3D Preview */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: rgba(0,0,0,0.8);
+      backdrop-filter: blur(5px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 1000;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    .modal-overlay.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-card {
+      background: var(--modal-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      width: 90%;
+      max-width: 650px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.5);
+      transition: background-color 0.25s;
+    }
+
+    .modal-header {
+      padding: 16px 20px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-close {
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 24px;
+      cursor: pointer;
+    }
+    .modal-close:hover {
+      color: var(--text-main);
+    }
+
+    #threejs-canvas-container {
+      width: 100%;
+      height: 420px;
+      background: var(--canvas-bg);
+      cursor: grab;
+      transition: background 0.3s ease;
+    }
+
+    #threejs-canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* ========================================================
+       PRINT ENGINE (PÁGINA A4 COM GABARITO DE CORTE)
+       ======================================================== */
+    #print-sheet-container {
+      display: none;
+    }
+
+    @media print {
+      *, *::before, *::after {
+        -webkit-print-color-adjust: exact !important;
+        print-color-adjust: exact !important;
+        color-adjust: exact !important;
+      }
+
+      /* Oculta totalmente os elementos da interface para não ocuparem altura no fluxo */
+      header,
+      main,
+      .modal-overlay,
+      .modal-card,
+      #modal-3d {
+        display: none !important;
+      }
+
+      html, body {
+        background: white !important;
+        color: black !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        height: auto !important;
+        min-height: 0 !important;
+        overflow: visible !important;
+      }
+
+      #print-sheet-container {
+        display: block !important;
+        position: static !important;
+        width: 100% !important;
+        box-sizing: border-box !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+
+      @page {
+        size: A4 portrait;
+        margin: 10mm;
+      }
+
+      .print-header {
+        font-family: sans-serif;
+        font-size: 9pt;
+        color: #333;
+        border-bottom: 0.5pt solid #888;
+        padding-bottom: 4mm;
+        margin-bottom: 6mm;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+        align-items: center;
+      }
+
+      .calibration-rule {
+        display: flex;
+        align-items: center;
+        gap: 2mm;
+        font-size: 8pt;
+      }
+
+      .rule-bar {
+        width: 50mm;
+        height: 2mm;
+        background: #000;
+        display: inline-block;
+      }
+
+      .print-grid {
+        display: grid;
+        grid-template-columns: repeat(5, 29.8mm);
+        gap: 4mm 6mm;
+        justify-content: start;
+      }
+
+      /* TAG REAL PARA O REBAIXO: exatamente 29.8mm x 34.8mm */
+      .print-tag {
+        width: 29.8mm;
+        height: 34.8mm;
+        box-sizing: border-box;
+        border: 0.45pt dashed #555 !important;
+        border-radius: 1.5mm;
+        padding: 2.0mm 1.8mm;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-start;
+        background: white !important;
+        overflow: hidden;
+        page-break-inside: avoid;
+        break-inside: avoid;
+        position: relative;
+      }
+
+      .print-tag-title {
+        font-family: 'Literata', 'Georgia', serif;
+        font-weight: 700;
+        font-size: 6.8pt;
+        text-align: center;
+        line-height: 1.15;
+        margin-bottom: 1.2mm;
+        color: #000 !important;
+      }
+
+      .print-tag-body {
+        flex: 1;
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .print-tag-text {
+        font-family: 'Literata', 'Georgia', serif;
+        font-size: 4.8pt;
+        line-height: 1.35;
+        color: #000 !important;
+        text-align: justify;
+        position: relative;
+        z-index: 2;
+      }
+
+      /* PAUTA REAL PARA IMPRESSÃO (Bordas reais - 100% visíveis) */
+      .print-pauta-container {
+        display: flex;
+        flex-direction: column;
+        gap: 1.9mm;
+        margin-top: 1.4mm;
+        flex: 1;
+        overflow: hidden;
+      }
+
+      .print-pauta-line {
+        width: 100%;
+        height: 0;
+        border-bottom: 0.55pt solid #222 !important;
+        box-sizing: border-box;
+      }
+
+      .print-pauta-container.full-pauta {
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        margin-top: 0;
+        z-index: 1;
+      }
+
+      .print-pauta-container.full-pauta .print-pauta-line {
+        border-bottom: 0.4pt dashed #777 !important;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Bar -->
+  <header>
+    <div class="brand">
+      <div class="brand-icon">📖</div>
+      <div class="brand-text">
+        <h1 data-i18n="brand_title">Mini Kindle • Clube do Livro</h1>
+        <p data-i18n="brand_subtitle">Gerador de Páginas para Recorte e Colagem (Gabarito 30 x 35 mm)</p>
+      </div>
+    </div>
+
+    <div class="actions-bar">
+      <!-- Seletor de Idioma e Tema -->
+      <div class="prefs-container">
+        <div class="nav-control" title="Idioma / Language / Idioma">
+          <span class="control-emoji">🌐</span>
+          <select id="lang-select" class="nav-select" onchange="setLanguage(this.value)">
+            <option value="pt-BR">PT-BR</option>
+            <option value="en-US">EN-US</option>
+            <option value="es">ES</option>
+          </select>
+        </div>
+
+        <div class="nav-control" title="Tema / Theme / Tema">
+          <span class="control-emoji" id="theme-emoji">🌓</span>
+          <select id="theme-select" class="nav-select" onchange="setTheme(this.value)">
+            <option value="auto" data-i18n="theme_auto">Auto (Sistema)</option>
+            <option value="light" data-i18n="theme_light">Claro</option>
+            <option value="dark" data-i18n="theme_dark">Escuro</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Links de Download STL -->
+      <a href="https://cdn.ricardoteix.com/3d/MiniKindle_Chaveiro.stl" download="MiniKindle_V1_BaixoRelevo.stl" class="btn-download-stl btn-v1" id="hdr-v1-btn" title="Baixar STL V1 (Baixo-Relevo 0.5mm)">
+        📥 <span data-i18n="btn_v1_header">STL V1 (Baixo-Relevo)</span>
+      </a>
+      <a href="https://cdn.ricardoteix.com/3d/MiniKindle_V2_AltoRelevo.stl" download="MiniKindle_V2_AltoRelevo.stl" class="btn-download-stl btn-v2" id="hdr-v2-btn" title="Baixar STL V2 (Alto-Relevo 1.0mm - Bicolor)">
+        📥 <span data-i18n="btn_v2_header">STL V2 (Alto-Relevo)</span>
+      </a>
+
+      <!-- Ações do Editor -->
+      <button class="btn btn-secondary" onclick="addSampleTemplates()">
+        <span data-i18n="btn_samples">📚 Carregar Livros Famosos</span>
+      </button>
+      <button class="btn btn-primary" onclick="addNewKindle()">
+        <span data-i18n="btn_add">➕ Adicionar Mini Kindle</span>
+      </button>
+      <button class="btn btn-accent" onclick="pasteAsNewCard()" title="${t('btn_paste_new')}">
+        <span data-i18n="btn_paste_new">➕ Colar como Novo Cartão</span>
+      </button>
+      <button class="btn btn-accent" onclick="triggerPrint()">
+        <span data-i18n="btn_print">🖨️ Imprimir Folha A4 (PDF)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main View -->
+  <main>
+    <!-- Banner de Downloads dos Arquivos STL 3D -->
+    <div class="stl-downloads-bar">
+      <div>
+        <div class="stl-info-title">
+          <span data-i18n="banner_title">🖨️ Arquivos 3D dos Chaveiros (STLs Prontos para Impressão)</span>
+        </div>
+        <div class="stl-info-desc" data-i18n-html="banner_desc">
+          Dimensões: <strong>38 x 55 x 3,6 mm</strong> • Rebaixo da tela: <strong>30 x 35 x 1 mm</strong> • Furo da argola: <strong>Ø 3,5 mm</strong> • 100% sem suportes
+        </div>
+      </div>
+      <div class="stl-buttons-group">
+        <a href="https://cdn.ricardoteix.com/3d/MiniKindle_Chaveiro.stl" download="MiniKindle_V1_BaixoRelevo.stl" class="btn-download-stl btn-v1" id="banner-v1-btn">
+          💾 <span data-i18n="banner_btn_v1">Baixar STL V1 (Baixo-Relevo 0,5 mm)</span>
+        </a>
+        <a href="https://cdn.ricardoteix.com/3d/MiniKindle_V2_AltoRelevo.stl" download="MiniKindle_V2_AltoRelevo.stl" class="btn-download-stl btn-v2" id="banner-v2-btn">
+          💾 <span data-i18n="banner_btn_v2">Baixar STL V2 (Alto-Relevo 1,0 mm - Bicolor)</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- Título da Seção e Contador -->
+    <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 10px; flex-wrap: wrap; gap: 10px;">
+      <div>
+        <h2 style="font-size: 1.3rem; font-weight: 700;" data-i18n="section_title">Meus Kindles Personalizados</h2>
+        <p style="font-size: 0.85rem; color: var(--text-muted); margin-top: 4px;" data-i18n="section_desc">
+          Edite o texto de cada exemplar. Ao imprimir, apenas a folhinha de 29,8 x 34,8 mm com linha de corte e a pauta será gerada em escala 100%.
+        </p>
+      </div>
+      <div style="font-size: 0.85rem; color: var(--text-muted);">
+        <span data-i18n="total_label">Total:</span> <strong id="kindle-counter" style="color: var(--text-main);">0</strong> <span data-i18n="models_suffix">modelo(s)</span>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <button class="btn btn-secondary" onclick="exportConfig()" style="padding: 6px 12px; font-size: 0.8rem;" title="Exportar configuração">
+          <span data-i18n="btn_export">💾 Exportar Config</span>
+        </button>
+        <button class="btn btn-secondary" onclick="document.getElementById('import-config-input').click()" style="padding: 6px 12px; font-size: 0.8rem;" title="Importar configuração">
+          <span data-i18n="btn_import">📂 Importar Config</span>
+        </button>
+        <input type="file" id="import-config-input" accept=".json" style="display: none;" onchange="importConfig(event)">
+      </div>
+    </div>
+
+    <!-- Grade de Kindles -->
+    <div class="grid-kindles" id="kindles-container">
+      <!-- Inserido dinamicamente via JS -->
+    </div>
+  </main>
+
+  <!-- 3D Modal Preview -->
+  <div class="modal-overlay" id="modal-3d">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 style="font-size: 1.1rem; font-weight: 700;" data-i18n="modal_title">Visualização 3D do Chaveiro</h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted);" data-i18n="modal_subtitle">Gire com o mouse para ver o rebaixo e o acabamento</p>
+        </div>
+        <button class="modal-close" onclick="close3DModal()">&times;</button>
+      </div>
+      <div id="threejs-canvas-container"></div>
+      <div style="padding: 12px 20px; font-size: 0.8rem; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; border-top: 1px solid var(--border); flex-wrap: wrap; gap: 10px;">
+        <span data-i18n="modal_hint">💡 Arraste para girar • Scroll para zoom</span>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <a href="https://cdn.ricardoteix.com/3d/MiniKindle_Chaveiro.stl" download="MiniKindle_V1_BaixoRelevo.stl" class="btn-download-stl btn-v1" style="padding: 6px 12px; font-size: 0.78rem;">
+            💾 STL V1
+          </a>
+          <a href="https://cdn.ricardoteix.com/3d/MiniKindle_V2_AltoRelevo.stl" download="MiniKindle_V2_AltoRelevo.stl" class="btn-download-stl btn-v2" style="padding: 6px 12px; font-size: 0.78rem;">
+            💾 STL V2
+          </a>
+          <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;" onclick="close3DModal()">
+            <span data-i18n="modal_close">Fechar</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal de colagem manual de configuração (fallback para dispositivos sem leitura direta da área de transferência, ex.: mobile em rede local sem HTTPS) -->
+  <div class="modal-overlay" id="modal-paste-config" onclick="if(event.target === this) closePasteConfigModal()">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h3 style="font-size: 1.1rem; font-weight: 700;" data-i18n="modal_paste_title">Colar Configuração do Livro</h3>
+          <p style="font-size: 0.8rem; color: var(--text-muted);" data-i18n="modal_paste_desc">Cole abaixo o JSON da configuração copiado de outro dispositivo.</p>
+        </div>
+        <button class="modal-close" onclick="closePasteConfigModal()">&times;</button>
+      </div>
+      <div style="padding: 16px 20px;">
+        <textarea id="paste-config-textarea" rows="6" style="width: 100%; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.8rem;" placeholder='{"color":"#5f7467","title":"Capítulo 1","text":"..."}' spellcheck="false"></textarea>
+        <p style="font-size: 0.72rem; color: var(--text-muted); margin-top: 6px;" data-i18n="paste_hint">Dica: cole aqui o JSON que você recebeu por mensagem e clique em Aplicar.</p>
+        <div style="margin-top: 12px; display: flex; gap: 8px; justify-content: flex-end;">
+          <button class="btn btn-secondary" onclick="closePasteConfigModal()" style="padding: 6px 12px; font-size: 0.8rem;" data-i18n="btn_cancel">Cancelar</button>
+          <button class="btn btn-accent" id="paste-config-apply-btn" onclick="applyPastedConfig()" style="padding: 6px 12px; font-size: 0.8rem;">Aplicar como Novo Cartão</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Print Sheet Container (Renderizado apenas na Impressão/PDF) -->
+  <div id="print-sheet-container">
+    <div class="print-header">
+      <div>
+        <strong id="print-sheet-title" data-i18n="print_title">Clube do Livro — Gabarito de Impressão Chaveiro Mini Kindle</strong><br>
+        <span id="print-sheet-sub" data-i18n="print_sub">Tamanho da folha: 29,8 mm x 34,8 mm (encaixe perfeito no rebaixo de 30 x 35 mm).</span>
+      </div>
+      <div class="calibration-rule">
+        <span data-i18n="print_ruler">Régua de calibração (50mm):</span>
+        <div class="rule-bar"></div>
+        <span data-i18n="print_scale">[ 100% Escala Real ]</span>
+      </div>
+    </div>
+
+    <div class="print-grid" id="print-tags-grid">
+      <!-- Tags geradas para impressão -->
+    </div>
+  </div>
+
+  <script>
+    // ==========================================================
+    // SISTEMA DE INTERNACIONALIZAÇÃO (i18n: PT-BR, EN-US, ES)
+    // ==========================================================
+    const i18n = {
+      'pt-BR': {
+        page_title: "Gerador de Páginas - Mini Kindle Chaveiro",
+        brand_title: "Mini Kindle • Clube do Livro",
+        brand_subtitle: "Gerador de Páginas para Recorte e Colagem (Gabarito 30 x 35 mm)",
+        theme_auto: "🌓 Auto (Sistema)",
+        theme_light: "☀️ Claro",
+        theme_dark: "🌙 Escuro",
+        btn_v1_header: "STL V1 (Baixo-Relevo)",
+        btn_v2_header: "STL V2 (Alto-Relevo)",
+        btn_samples: "📚 Carregar Livros Famosos",
+        btn_add: "➕ Adicionar Mini Kindle",
+        btn_print: "🖨️ Imprimir Folha A4 (PDF)",
+        btn_export: "💾 Exportar Config",
+        btn_import: "📂 Importar Config",
+        banner_title: "🖨️ Arquivos 3D dos Chaveiros (STLs Prontos para Impressão)",
+        banner_desc: "Dimensões: <strong>38 x 55 x 3,6 mm</strong> • Rebaixo da tela: <strong>30 x 35 x 1 mm</strong> • Furo da argola: <strong>Ø 3,5 mm</strong> • 100% sem suportes",
+        banner_btn_v1: "Baixar STL V1 (Baixo-Relevo 0,5 mm)",
+        banner_btn_v2: "Baixar STL V2 (Alto-Relevo 1,0 mm - Bicolor)",
+        section_title: "Meus Kindles Personalizados",
+        section_desc: "Edite o texto de cada exemplar. Ao imprimir, apenas a folhinha de 29,8 x 34,8 mm com linha de corte e a pauta será gerada em escala 100%.",
+        total_label: "Total:",
+        models_suffix: "modelo(s)",
+        with_title: "Com Título",
+        with_lines: "Com Pauta (Linhas)",
+        with_author: "Com Autor",
+        btn_copy_card: "Copiar",
+        btn_paste_card: "Colar",
+        btn_paste_new: "Colar como Novo Cartão",
+        label_title: "Título do Capítulo / Livro",
+        placeholder_title: "Ex: Capítulo 1",
+        label_author: "Autor",
+        placeholder_author: "Ex: Machado de Assis",
+        label_author_position: "Posição do Autor",
+        author_left: "Esquerda",
+        author_right: "Direita",
+        label_text: "Texto da Página (Frase ou Início do Livro)",
+        placeholder_text: "Digite o trecho do livro...",
+        label_font_size: "Tam. Fonte (pt)",
+        font_small: "Pequena (6.5pt)",
+        font_default: "Padrão (7.2pt)",
+        font_medium: "Média (8.0pt)",
+        font_large: "Grande (9.0pt)",
+        label_lines_style: "Estilo da Pauta",
+        lines_below: "Abaixo do texto (Foto)",
+        lines_full: "Fundo inteiro (Caderno)",
+        btn_3d: "🕶️ Ver em 3D",
+        btn_duplicate: "📋 Duplicar",
+        btn_delete: "🗑️ Excluir",
+        swatch_sage: "Verde Sálvia",
+        swatch_charcoal: "Preto Carvão",
+        swatch_denim: "Azul Denim",
+        swatch_lavender: "Lavanda",
+        modal_title: "Visualização 3D do Chaveiro",
+        modal_subtitle: "Gire com o mouse para ver o rebaixo e o acabamento",
+        modal_hint: "💡 Arraste para girar • Scroll para zoom",
+        modal_close: "Fechar",
+        print_title: "Clube do Livro — Gabarito de Impressão Chaveiro Mini Kindle",
+        print_sub: "Tamanho da folha: 29,8 mm x 34,8 mm (encaixe perfeito no rebaixo de 30 x 35 mm).",
+        print_ruler: "Régua de calibração (50mm):",
+        print_scale: "[ 100% Escala Real ]",
+        alert_delete: "Mantenha pelo menos um modelo para edição!",
+        alert_import_error: "Erro ao importar configuração: ",
+        alert_copy_success: "Configuração copiada para a área de transferência!",
+        alert_paste_invalid: "Configuração inválida na área de transferência.",
+        alert_paste_error: "Erro ao colar configuração: ",
+        modal_paste_title: "Colar Configuração do Livro",
+        modal_paste_desc: "Cole abaixo o JSON da configuração copiado de outro dispositivo (ex.: recebido por mensagem de texto).",
+        paste_hint: "Dica: cole aqui o JSON recebido por mensagem e clique em Aplicar.",
+        btn_apply_new: "Aplicar como Novo Cartão",
+        btn_apply_card: "Aplicar neste Cartão",
+        btn_cancel: "Cancelar",
+        default_chapter: "Capítulo 1",
+        default_new_text: "Era uma vez um novo livro emocionante...",
+        samples: [
+          {
+            title: "Capítulo 1",
+            text: "Todas as famílias felizes se parecem, cada família infeliz é infeliz à sua maneira.",
+            hasLines: true,
+            hasAuthor: true,
+            author: "Lieon Tolstói",
+            authorPosition: "right"
+          },
+          {
+            title: "Capítulo 1",
+            text: "Muitos anos depois, diante do pelotão de fuzilamento, o Coronel Aureliano Buendía havia de recordar aquela tarde remota em que seu pai o levou para conhecer o gelo.",
+            hasLines: true,
+            hasAuthor: true,
+            author: "Gabriel García Márquez",
+            authorPosition: "left"
+          },
+          {
+            title: "O Pequeno Príncipe",
+            text: "O essencial é invisível aos olhos, só se vê bem com o coração.",
+            hasLines: true,
+            hasAuthor: true,
+            author: "Antoine de Saint-Exupéry",
+            authorPosition: "right"
+          }
+        ]
+      },
+
+      'en-US': {
+        page_title: "Page Generator - Mini Kindle Keychain",
+        brand_title: "Mini Kindle • Book Club",
+        brand_subtitle: "Cut & Paste Page Generator (30 x 35 mm Template)",
+        theme_auto: "🌓 Auto (System)",
+        theme_light: "☀️ Light",
+        theme_dark: "🌙 Dark",
+        btn_v1_header: "STL V1 (Debossed)",
+        btn_v2_header: "STL V2 (Embossed)",
+        btn_samples: "📚 Load Famous Books",
+        btn_add: "➕ Add Mini Kindle",
+        btn_print: "🖨️ Print A4 Sheet (PDF)",
+        btn_export: "💾 Export Config",
+        btn_import: "📂 Import Config",
+        banner_title: "🖨️ 3D Keychain Model Files (Print-Ready STLs)",
+        banner_desc: "Dimensions: <strong>38 x 55 x 3.6 mm</strong> • Screen pocket: <strong>30 x 35 x 1 mm</strong> • Ring hole: <strong>Ø 3.5 mm</strong> • 100% support-free",
+        banner_btn_v1: "Download STL V1 (Debossed 0.5 mm)",
+        banner_btn_v2: "Download STL V2 (Embossed 1.0 mm - Dual Color)",
+        section_title: "My Custom Kindles",
+        section_desc: "Customize each bookmark card. Only the 29.8 x 34.8 mm cutout with cutlines and ruled guides prints at exact 100% scale.",
+        total_label: "Total:",
+        models_suffix: "model(s)",
+        with_title: "With Title",
+        with_lines: "Ruled Lines",
+        with_author: "With Author",
+        label_title: "Chapter / Book Title",
+        placeholder_title: "e.g.: Chapter 1",
+        label_author: "Author",
+        placeholder_author: "e.g.: Machado de Assis",
+        label_author_position: "Author Position",
+        author_left: "Left",
+        author_right: "Right",
+        label_text: "Page Text (Quote or Opening)",
+        placeholder_text: "Type book excerpt or favorite quote...",
+        label_font_size: "Font Size (pt)",
+        font_small: "Small (6.5pt)",
+        font_default: "Default (7.2pt)",
+        font_medium: "Medium (8.0pt)",
+        font_large: "Large (9.0pt)",
+        label_lines_style: "Ruled Style",
+        lines_below: "Below text (Photo)",
+        lines_full: "Full background (Notebook)",
+        btn_3d: "🕶️ View in 3D",
+        btn_duplicate: "📋 Duplicate",
+        btn_delete: "🗑️ Delete",
+        swatch_sage: "Sage Green",
+        swatch_charcoal: "Charcoal Black",
+        swatch_denim: "Denim Blue",
+        swatch_lavender: "Lavender",
+        btn_copy_card: "Copy",
+        btn_paste_card: "Paste",
+        btn_paste_new: "Paste as New Card",
+        modal_title: "3D Keychain Preview",
+        modal_subtitle: "Rotate with mouse to inspect pocket and finish",
+        modal_hint: "💡 Drag to rotate • Scroll to zoom",
+        modal_close: "Close",
+        print_title: "Book Club — Mini Kindle Keychain Print Template",
+        print_sub: "Sheet size: 29.8 mm x 34.8 mm (snug fit inside 30 x 35 mm pocket).",
+        print_ruler: "Calibration ruler (50mm):",
+        print_scale: "[ 100% Real Scale ]",
+        alert_delete: "Please keep at least one model for editing!",
+        alert_import_error: "Error importing config: ",
+        alert_copy_success: "Configuration copied to clipboard!",
+        alert_paste_invalid: "Invalid configuration in clipboard.",
+        alert_paste_error: "Error pasting configuration: ",
+        modal_paste_title: "Paste Book Configuration",
+        modal_paste_desc: "Paste below the JSON configuration copied from another device (e.g. received by text message).",
+        paste_hint: "Tip: paste the JSON you received by message here and click Apply.",
+        btn_apply_new: "Apply as New Card",
+        btn_apply_card: "Apply to this Card",
+        btn_cancel: "Cancel",
+        default_chapter: "Chapter 1",
+        default_new_text: "Once upon a time in an exciting new journey...",
+        samples: [
+          {
+            title: "Pride & Prejudice",
+            text: "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife.",
+            hasLines: true,
+            hasAuthor: true,
+            author: "Jane Austen",
+            authorPosition: "right"
+          },
+          {
+            title: "The Hobbit",
+            text: "In a hole in the ground there lived a hobbit. Not a nasty, dirty, wet hole, filled with the ends of worms and an oozy smell.",
+            hasLines: true,
+            hasAuthor: true,
+            author: "J.R.R. Tolkien",
+            authorPosition: "left"
+          },
+          {
+            title: "The Little Prince",
+            text: "It is only with the heart that one can see rightly; what is essential is invisible to the eye.",
+            hasLines: true,
+            hasAuthor: true,
+            author: "Antoine de Saint-Exupéry",
+            authorPosition: "right"
+          }
+        ]
+      },
+
+      'es': {
+        page_title: "Generador de Páginas - Mini Kindle Llavero",
+        brand_title: "Mini Kindle • Club del Libro",
+        brand_subtitle: "Generador de Páginas para Cortar y Pegar (Plantilla 30 x 35 mm)",
+        theme_auto: "🌓 Auto (Sistema)",
+        theme_light: "☀️ Claro",
+        theme_dark: "🌙 Oscuro",
+        btn_v1_header: "STL V1 (Bajo Relieve)",
+        btn_v2_header: "STL V2 (Alto Relieve)",
+        btn_samples: "📚 Cargar Libros Famosos",
+        btn_add: "➕ Añadir Mini Kindle",
+        btn_print: "🖨️ Imprimir Hoja A4 (PDF)",
+        btn_export: "💾 Exportar Config",
+        btn_import: "📂 Importar Config",
+        banner_title: "🖨️ Archivos 3D de los Llaveros (STLs Listos para Imprimir)",
+        banner_desc: "Dimensiones: <strong>38 x 55 x 3,6 mm</strong> • Rebaje de pantalla: <strong>30 x 35 x 1 mm</strong> • Agujero argolla: <strong>Ø 3,5 mm</strong> • 100% sin soportes",
+        banner_btn_v1: "Descargar STL V1 (Bajo Relieve 0,5 mm)",
+        banner_btn_v2: "Descargar STL V2 (Alto Relieve 1,0 mm - Bicolor)",
+        section_title: "Mis Kindles Personalizados",
+        section_desc: "Edita el texto de cada ejemplar. Al imprimir, solo se generará a escala 100% la hojita de 29,8 x 34,8 mm con línea de corte y pauta.",
+        total_label: "Total:",
+        models_suffix: "modelo(s)",
+        with_title: "Con Título",
+        with_lines: "Con Pauta (Líneas)",
+        with_author: "Con Autor",
+        label_title: "Título del Capítulo / Libro",
+        placeholder_title: "Ej: Capítulo 1",
+        label_author: "Autor",
+        placeholder_author: "Ej: Machado de Assis",
+        label_author_position: "Posición del Autor",
+        author_left: "Izquierda",
+        author_right: "Derecha",
+        label_text: "Texto de la Página (Cita o Inicio del Libro)",
+        placeholder_text: "Escribe el fragmento del libro...",
+        label_font_size: "Tam. Fuente (pt)",
+        font_small: "Pequeña (6.5pt)",
+        font_default: "Predeterminada (7.2pt)",
+        font_medium: "Mediana (8.0pt)",
+        font_large: "Grande (9.0pt)",
+        label_lines_style: "Estilo de Pauta",
+        lines_below: "Debajo del texto (Foto)",
+        lines_full: "Fondo completo (Cuaderno)",
+        btn_3d: "🕶️ Ver en 3D",
+        btn_duplicate: "📋 Duplicar",
+        btn_delete: "🗑️ Eliminar",
+        swatch_sage: "Verde Salvia",
+        swatch_charcoal: "Negro Carbón",
+        swatch_denim: "Azul Denim",
+        swatch_lavender: "Lavanda",
+        btn_copy_card: "Copiar",
+        btn_paste_card: "Pegar",
+        btn_paste_new: "Pegar como Nuevo Cartão",
+        modal_title: "Vista 3D del Llavero",
+        modal_subtitle: "Gira con el ratón para ver el rebaje y el acabado",
+        modal_hint: "💡 Arrastra para girar • Scroll para zoom",
+        modal_close: "Cerrar",
+        print_title: "Club del Libro — Plantilla de Impresión Llavero Mini Kindle",
+        print_sub: "Tamaño de la hoja: 29,8 mm x 34,8 mm (ajuste perfecto en rebaje de 30 x 35 mm).",
+        print_ruler: "Regla de calibración (50mm):",
+        print_scale: "[ 100% Escala Real ]",
+        alert_delete: "¡Mantenga al menos un modelo para editar!",
+        alert_import_error: "Error al importar configuración: ",
+        alert_copy_success: "Configuración copiada al portapapeles!",
+        alert_paste_invalid: "Configuración inválida en el portapapeles.",
+        alert_paste_error: "Error al pegar configuración: ",
+        modal_paste_title: "Pegar Configuración del Libro",
+        modal_paste_desc: "Pegue a continuación la configuración JSON copiada de otro dispositivo (p. ej. recibida por mensaje de texto).",
+        paste_hint: "Consejo: pegue aquí el JSON recibido por mensaje y haga clic en Aplicar.",
+        btn_apply_new: "Aplicar como Nuevo Cartón",
+        btn_apply_card: "Aplicar a este Cartón",
+        btn_cancel: "Cancelar",
+        default_chapter: "Capítulo 1",
+        default_new_text: "Había una vez un libro emocionante por descubrir...",
+        samples: [
+          {
+            title: "Don Quijote",
+            text: "En un lugar de la Mancha, de cuyo nombre no quiero acordarme, no ha mucho tiempo que vivía un hidalgo de los de lanza en astillero.",
+            hasLines: true
+          },
+          {
+            title: "Cien Años de Soledad",
+            text: "Muchos años después, frente al pelotón de fusilamiento, el coronel Aureliano Buendía había de recordar aquella tarde remota en que su padre lo llevó a conocer el hielo.",
+            hasLines: true
+          },
+          {
+            title: "El Principito",
+            text: "He aquí mi secreto, que no puede ser más simple: solo con el corazón se puede ver bien; lo esencial es invisible para los ojos.",
+            hasLines: true
+          }
+        ]
+      }
+    };
+
+    // Idioma atual (default detectado ou salvo)
+    let currentLang = 'pt-BR';
+    // Tema atual ('auto', 'light', 'dark')
+    let currentTheme = 'auto';
+
+    // ==========================================================
+    // GERENCIAMENTO DE TEMA (CLARO / ESCURO / SISTEMA AUTOMÁTICO)
+    // ==========================================================
+    function initTheme() {
+      const savedTheme = localStorage.getItem('kindle_theme') || 'auto';
+      currentTheme = savedTheme;
+      document.getElementById('theme-select').value = currentTheme;
+      applyTheme(currentTheme);
+
+      // Ouvir alterações de preferência de tema do SO em tempo real
+      const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)');
+      mediaQuery.addEventListener('change', () => {
+        if (currentTheme === 'auto') {
+          updateThemeEmoji();
+        }
+      });
+    }
+
+    function setTheme(theme) {
+      currentTheme = theme;
+      localStorage.setItem('kindle_theme', theme);
+      applyTheme(theme);
+    }
+
+    function applyTheme(theme) {
+      if (theme === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+      } else if (theme === 'dark') {
+        document.documentElement.setAttribute('data-theme', 'dark');
+      } else {
+        // Auto: remove override explícito, deixando o CSS prefers-color-scheme assumir
+        document.documentElement.removeAttribute('data-theme');
+      }
+      updateThemeEmoji();
+    }
+
+    function updateThemeEmoji() {
+      const emojiSpan = document.getElementById('theme-emoji');
+      if (currentTheme === 'light') {
+        emojiSpan.innerText = '☀️';
+      } else if (currentTheme === 'dark') {
+        emojiSpan.innerText = '🌙';
+      } else {
+        const isSystemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        emojiSpan.innerText = isSystemDark ? '🌙' : '☀️';
+      }
+    }
+
+    // ==========================================================
+    // GERENCIAMENTO DE IDIOMA
+    // ==========================================================
+    function initLanguage() {
+      let savedLang = localStorage.getItem('kindle_lang');
+      if (!savedLang) {
+        // Detecção automática pelo navegador
+        const navLang = (navigator.language || navigator.userLanguage || '').toLowerCase();
+        if (navLang.startsWith('es')) {
+          savedLang = 'es';
+        } else if (navLang.startsWith('en')) {
+          savedLang = 'en-US';
+        } else {
+          savedLang = 'pt-BR';
+        }
+      }
+      currentLang = i18n[savedLang] ? savedLang : 'pt-BR';
+      document.getElementById('lang-select').value = currentLang;
+      applyTranslations(currentLang);
+    }
+
+    function setLanguage(lang) {
+      if (!i18n[lang]) return;
+      currentLang = lang;
+      localStorage.setItem('kindle_lang', lang);
+      document.documentElement.setAttribute('lang', lang);
+      applyTranslations(lang);
+      renderKindles();
+    }
+
+    function t(key) {
+      const dict = i18n[currentLang] || i18n['pt-BR'];
+      return dict[key] || i18n['pt-BR'][key] || key;
+    }
+
+    function applyTranslations(lang) {
+      const dict = i18n[lang] || i18n['pt-BR'];
+      document.title = dict.page_title || "Gerador de Páginas - Mini Kindle Chaveiro";
+
+      // Traduz nós simples com data-i18n
+      document.querySelectorAll('[data-i18n]').forEach(el => {
+        const key = el.getAttribute('data-i18n');
+        if (dict[key]) {
+          el.innerText = dict[key];
+        }
+      });
+
+      // Traduz nós com HTML com data-i18n-html
+      document.querySelectorAll('[data-i18n-html]').forEach(el => {
+        const key = el.getAttribute('data-i18n-html');
+        if (dict[key]) {
+          el.innerHTML = dict[key];
+        }
+      });
+    }
+
+    // ==========================================================
+    // ESTADO E MODELOS DE EXEMPLO
+    // ==========================================================
+    let kindles = [];
+    let currentKindleId = 1;
+    // Alvo da colagem via modal (fallback quando a leitura direta da área de transferência falha, ex.: mobile)
+    let pasteTarget = null; // null | { mode: 'new' } | { mode: 'card', id: number }
+
+    // Exemplos iniciais
+    const initialSamples = [
+      {
+        id: 1,
+        color: '#5f7467', // Sage green
+        hasTitle: true,
+        title: "Capítulo 1",
+        hasAuthor: false,
+        author: "",
+        authorPosition: "left",
+        hasLines: true,
+        linesStyle: "below",
+        text: "É uma verdade universalmente reconhecida que um homem solteiro, possuidor de uma boa fortuna, deve estar precisando de uma esposa.",
+        fontSize: "7.2"
+      },
+      {
+        id: 2,
+        color: '#252629', // Charcoal
+        hasTitle: true,
+        title: "Capítulo 1",
+        hasAuthor: true,
+        author: "Jane Austen",
+        authorPosition: "right",
+        hasLines: true,
+        linesStyle: "below",
+        text: "Ouço o barulho do crânio se quebrando antes mesmo de o sangue respingar em mim.",
+        fontSize: "7.2"
+      },
+      {
+        id: 3,
+        color: '#3c4c5a', // Denim Blue
+        hasTitle: false,
+        title: "Dom Casmurro",
+        hasAuthor: true,
+        author: "Machado de Assis",
+        authorPosition: "left",
+        hasLines: true,
+        linesStyle: "below",
+        text: "Olhos de ressaca? Olhos de cigana oblíqua e dissimulada. Eu não sabia o que era oblíqua, mas dissimulada sabia, e queria ver se se podiam chamar assim.",
+        fontSize: "6.8"
+      }
+    ];
+
+    function init() {
+      initTheme();
+      initLanguage();
+      kindles = [...initialSamples];
+      currentKindleId = 4;
+      renderKindles();
+
+      // Fecha modais com a tecla Esc
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          close3DModal();
+          closePasteConfigModal();
+        }
+      });
+    }
+
+    function generatePautaLinesHtml(className, lineCount = 10) {
+      let lines = '';
+      for (let i = 0; i < lineCount; i++) {
+        lines += `<div class="${className}"></div>`;
+      }
+      return lines;
+    }
+
+    function renderKindles() {
+      const container = document.getElementById('kindles-container');
+      container.innerHTML = '';
+      document.getElementById('kindle-counter').innerText = kindles.length;
+
+      const fallbackTitle = t('default_chapter');
+
+      kindles.forEach((k) => {
+        const card = document.createElement('div');
+        card.className = 'kindle-card';
+        card.innerHTML = `
+          <!-- Mockup Visual -->
+          <div class="kindle-mockup-wrapper">
+            <div class="kindle-mockup" id="mockup-${k.id}" style="background: ${k.color};">
+              <div class="kindle-hole"></div>
+              
+              <div class="kindle-screen-pocket">
+                ${k.hasTitle ? `<div class="page-title">${escapeHtml(k.title || fallbackTitle)}</div>` : ''}
+                ${k.hasAuthor ? `<div class="page-author" style="font-size: ${k.fontSize || 7.2}px; text-align: ${k.authorPosition === 'right' ? 'right' : 'left'}; margin-bottom: 2px; font-weight: 600;">${escapeHtml(k.author)}</div>` : ''}
+                <div class="page-body-container">
+                  <div class="page-text" style="font-size: ${k.fontSize || 7.2}px;">
+                    ${escapeHtml(k.text)}
+                  </div>
+                  ${k.hasLines ? `
+                    <div class="mockup-pauta-container ${k.linesStyle === 'full' ? 'full-pauta' : ''}">
+                      ${generatePautaLinesHtml('mockup-pauta-line', 10)}
+                    </div>
+                  ` : ''}
+                </div>
+              </div>
+
+              <div class="kindle-chin">
+                <div class="kindle-logo-deboss">kindle</div>
+              </div>
+            </div>
+
+            <!-- Cores rápidas -->
+            <div class="color-picker-mini">
+              <span class="swatch ${k.color === '#5f7467' ? 'active' : ''}" style="background: #5f7467;" title="${t('swatch_sage')}" onclick="updateColor(${k.id}, '#5f7467')"></span>
+              <span class="swatch ${k.color === '#252629' ? 'active' : ''}" style="background: #252629;" title="${t('swatch_charcoal')}" onclick="updateColor(${k.id}, '#252629')"></span>
+              <span class="swatch ${k.color === '#3c4c5a' ? 'active' : ''}" style="background: #3c4c5a;" title="${t('swatch_denim')}" onclick="updateColor(${k.id}, '#3c4c5a')"></span>
+              <span class="swatch ${k.color === '#7a7387' ? 'active' : ''}" style="background: #7a7387;" title="${t('swatch_lavender')}" onclick="updateColor(${k.id}, '#7a7387')"></span>
+            </div>
+
+            <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 0.76rem; width: 100%; justify-content: center; margin-top: 4px;" onclick="open3DModal(${k.id})">
+              ${t('btn_3d')}
+            </button>
+          </div>
+
+          <!-- Formulário de Edição -->
+          <div class="kindle-form">
+            <div class="form-row-switches">
+              <label class="switch-label">
+                <input type="checkbox" id="kindle-${k.id}-hasTitle" ${k.hasTitle ? 'checked' : ''} onchange="toggleField(${k.id}, 'hasTitle', this.checked)">
+                ${t('with_title')}
+              </label>
+
+              <label class="switch-label">
+                <input type="checkbox" id="kindle-${k.id}-hasLines" ${k.hasLines ? 'checked' : ''} onchange="toggleField(${k.id}, 'hasLines', this.checked)">
+                ${t('with_lines')}
+              </label>
+
+              <label class="switch-label">
+                <input type="checkbox" id="kindle-${k.id}-hasAuthor" ${k.hasAuthor ? 'checked' : ''} onchange="toggleField(${k.id}, 'hasAuthor', this.checked)">
+                ${t('with_author')}
+              </label>
+            </div>
+
+            ${k.hasTitle ? `
+              <div class="form-group">
+                <label>${t('label_title')}</label>
+                <input type="text" id="kindle-${k.id}-title" value="${escapeHtml(k.title)}" placeholder="${t('placeholder_title')}" oninput="updateField(${k.id}, 'title', this.value)">
+              </div>
+            ` : ''}
+
+            ${k.hasAuthor ? `
+              <div class="form-group" style="flex: 1;">
+                <label>${t('label_author')}</label>
+                <input type="text" id="kindle-${k.id}-author" value="${escapeHtml(k.author)}" placeholder="${t('placeholder_author')}" oninput="updateField(${k.id}, 'author', this.value)">
+              </div>
+
+              <div class="form-group" style="flex: 1; min-width: 140px;">
+                <label>${t('label_author_position')}</label>
+                <select id="kindle-${k.id}-authorPosition" onchange="updateField(${k.id}, 'authorPosition', this.value)">
+                  <option value="left" ${k.authorPosition === 'right' ? '' : 'selected'}>${t('author_left')}</option>
+                  <option value="right" ${k.authorPosition === 'right' ? 'selected' : ''}>${t('author_right')}</option>
+                </select>
+              </div>
+            ` : ''}
+
+            <div class="form-group" style="flex: 1;">
+              <label>${t('label_text')}</label>
+              <textarea id="kindle-${k.id}-text" placeholder="${t('placeholder_text')}" oninput="updateField(${k.id}, 'text', this.value)">${escapeHtml(k.text)}</textarea>
+            </div>
+
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+              <div class="form-group" style="flex: 1; min-width: 140px;">
+                <label>${t('label_font_size')}</label>
+                <select id="kindle-${k.id}-fontSize" onchange="updateField(${k.id}, 'fontSize', this.value)">
+                  <option value="6.5" ${k.fontSize === '6.5' ? 'selected' : ''}>${t('font_small')}</option>
+                  <option value="7.2" ${(!k.fontSize || k.fontSize === '7.2') ? 'selected' : ''}>${t('font_default')}</option>
+                  <option value="8.0" ${k.fontSize === '8.0' ? 'selected' : ''}>${t('font_medium')}</option>
+                  <option value="9.0" ${k.fontSize === '9.0' ? 'selected' : ''}>${t('font_large')}</option>
+                </select>
+              </div>
+
+              ${k.hasLines ? `
+                <div class="form-group" style="flex: 1; min-width: 140px;">
+                  <label>${t('label_lines_style')}</label>
+                  <select id="kindle-${k.id}-linesStyle" onchange="updateField(${k.id}, 'linesStyle', this.value)">
+                    <option value="below" ${k.linesStyle !== 'full' ? 'selected' : ''}>${t('lines_below')}</option>
+                    <option value="full" ${k.linesStyle === 'full' ? 'selected' : ''}>${t('lines_full')}</option>
+                  </select>
+                </div>
+              ` : ''}
+            </div>
+
+            <div class="card-footer-actions">
+              <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 0.76rem;" onclick="copyCardConfig(${k.id})" title="${t('btn_copy_card')}">
+                <span data-i18n="btn_copy_card">📋 Copiar</span>
+              </button>
+              <button class="btn btn-secondary" style="padding: 6px 10px; font-size: 0.76rem;" onclick="pasteCardConfig(${k.id})" title="${t('btn_paste_card')}">
+                <span data-i18n="btn_paste_card">📋 Colar</span>
+              </button>
+              <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 0.8rem;" onclick="duplicateKindle(${k.id})">
+                ${t('btn_duplicate')}
+              </button>
+              <button class="btn btn-danger" style="padding: 6px 12px; font-size: 0.8rem;" onclick="removeKindle(${k.id})">
+                ${t('btn_delete')}
+              </button>
+            </div>
+          </div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function updateField(id, field, value) {
+      const k = kindles.find(item => item.id === id);
+      if (k) {
+        const active = document.activeElement;
+        const prevFocus = active?.id;
+        const selStart = active?.selectionStart ?? 0;
+        const selEnd = active?.selectionEnd ?? 0;
+        k[field] = value;
+        renderKindles();
+        if (prevFocus) {
+          const el = document.getElementById(prevFocus);
+          if (el) {
+            el.focus();
+            if (typeof el.selectionStart !== 'undefined') {
+              el.setSelectionRange(selStart, selEnd);
+            }
+          }
+        }
+      }
+    }
+
+    function toggleField(id, field, checked) {
+      const k = kindles.find(item => item.id === id);
+      if (k) {
+        const active = document.activeElement;
+        const prevFocus = active?.id;
+        const selStart = active?.selectionStart ?? 0;
+        const selEnd = active?.selectionEnd ?? 0;
+        k[field] = checked;
+        renderKindles();
+        if (prevFocus) {
+          const el = document.getElementById(prevFocus);
+          if (el) {
+            el.focus();
+            if (typeof el.selectionStart !== 'undefined') {
+              el.setSelectionRange(selStart, selEnd);
+            }
+          }
+        }
+      }
+    }
+
+    function updateColor(id, color) {
+      const k = kindles.find(item => item.id === id);
+      if (k) {
+        const active = document.activeElement;
+        const prevFocus = active?.id;
+        const selStart = active?.selectionStart ?? 0;
+        const selEnd = active?.selectionEnd ?? 0;
+        k.color = color;
+        renderKindles();
+        if (prevFocus) {
+          const el = document.getElementById(prevFocus);
+          if (el) {
+            el.focus();
+            if (typeof el.selectionStart !== 'undefined') {
+              el.setSelectionRange(selStart, selEnd);
+            }
+          }
+        }
+      }
+    }
+
+    // ==========================================================
+    // CLIPBOARD: COPY / PASTE CARD CONFIG
+    // ==========================================================
+    function copyCardConfig(id) {
+      const k = kindles.find(item => item.id === id);
+      if (!k) return;
+      const config = {
+        color: k.color,
+        hasTitle: k.hasTitle,
+        title: k.title,
+        hasAuthor: k.hasAuthor,
+        author: k.author,
+        authorPosition: k.authorPosition,
+        hasLines: k.hasLines,
+        linesStyle: k.linesStyle,
+        text: k.text,
+        fontSize: k.fontSize
+      };
+      navigator.clipboard.writeText(JSON.stringify(config)).then(() => {
+        alert(t('alert_copy_success'));
+      }).catch(() => {
+        // Fallback for browsers without clipboard API
+        const ta = document.createElement('textarea');
+        ta.value = JSON.stringify(config);
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        alert(t('alert_copy_success'));
+      });
+    }
+
+    function readClipboardText() {
+      if (!navigator.clipboard || !navigator.clipboard.readText) {
+        return Promise.resolve(null);
+      }
+      return navigator.clipboard.readText().then(text => text ?? null).catch(() => null);
+    }
+
+    function showPasteConfigModal(target, prefill = '') {
+      pasteTarget = target;
+      const ta = document.getElementById('paste-config-textarea');
+      ta.value = prefill;
+      const applyBtn = document.getElementById('paste-config-apply-btn');
+      applyBtn.innerText = (target && target.mode === 'card') ? t('btn_apply_card') : t('btn_apply_new');
+      document.getElementById('modal-paste-config').classList.add('open');
+      ta.focus();
+    }
+
+    function closePasteConfigModal() {
+      document.getElementById('modal-paste-config').classList.remove('open');
+      pasteTarget = null;
+      document.getElementById('paste-config-textarea').value = '';
+    }
+
+    function applyPastedConfig() {
+      const ta = document.getElementById('paste-config-textarea');
+      const text = ta.value.trim();
+      if (!text) {
+        alert(t('alert_paste_invalid'));
+        return;
+      }
+      try {
+        const config = JSON.parse(text);
+        if (!config || typeof config !== 'object') {
+          alert(t('alert_paste_invalid'));
+          return;
+        }
+        if (pasteTarget && pasteTarget.mode === 'card') {
+          const k = kindles.find(item => item.id === pasteTarget.id);
+          if (!k) {
+            closePasteConfigModal();
+            return;
+          }
+          Object.assign(k, config);
+          renderKindles();
+        } else {
+          if (!config.text) {
+            alert(t('alert_paste_invalid'));
+            return;
+          }
+          kindles.push({
+            id: currentKindleId++,
+            color: config.color || '#5f7467',
+            hasTitle: config.hasTitle !== undefined ? config.hasTitle : true,
+            title: config.title || t('default_chapter'),
+            hasAuthor: config.hasAuthor !== undefined ? config.hasAuthor : false,
+            author: config.author || "",
+            authorPosition: config.authorPosition || "left",
+            hasLines: config.hasLines !== undefined ? config.hasLines : true,
+            linesStyle: config.linesStyle || "below",
+            text: config.text || t('default_new_text'),
+            fontSize: config.fontSize || "7.2"
+          });
+          renderKindles();
+          window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        }
+        closePasteConfigModal();
+      } catch (err) {
+        alert(t('alert_paste_error') + err.message);
+        // Mantém o modal aberto para o usuário corrigir o colamento
+      }
+    }
+
+    function pasteCardConfig(id) {
+      const k = kindles.find(item => item.id === id);
+      if (!k) return;
+      readClipboardText().then(text => {
+        if (text === null) {
+          // Leitura direta bloqueada (ex.: iOS/mobile sem permissão ou rede local sem HTTPS) → mostra área de colagem manual
+          showPasteConfigModal({ mode: 'card', id });
+          return;
+        }
+        try {
+          const config = JSON.parse(text);
+          if (!config || typeof config !== 'object') {
+            alert(t('alert_paste_invalid'));
+            return;
+          }
+          Object.assign(k, config);
+          renderKindles();
+        } catch (err) {
+          // JSON inválido: pré-preenche o modal para o usuário editar e tentar novamente
+          showPasteConfigModal({ mode: 'card', id }, text);
+        }
+      });
+    }
+
+    function pasteAsNewCard() {
+      readClipboardText().then(text => {
+        if (text === null) {
+          // Leitura direta bloqueada → mostra área de colagem manual no modal
+          showPasteConfigModal({ mode: 'new' });
+          return;
+        }
+        try {
+          const config = JSON.parse(text);
+          if (!config || typeof config !== 'object' || !config.text) {
+            alert(t('alert_paste_invalid'));
+            return;
+          }
+          kindles.push({
+            id: currentKindleId++,
+            color: config.color || '#5f7467',
+            hasTitle: config.hasTitle !== undefined ? config.hasTitle : true,
+            title: config.title || t('default_chapter'),
+            hasAuthor: config.hasAuthor !== undefined ? config.hasAuthor : false,
+            author: config.author || "",
+            authorPosition: config.authorPosition || "left",
+            hasLines: config.hasLines !== undefined ? config.hasLines : true,
+            linesStyle: config.linesStyle || "below",
+            text: config.text || t('default_new_text'),
+            fontSize: config.fontSize || "7.2"
+          });
+          renderKindles();
+          window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+        } catch (err) {
+          // JSON inválido: pré-preenche o modal para o usuário editar e tentar novamente
+          showPasteConfigModal({ mode: 'new' }, text);
+        }
+      });
+    }
+
+    function addNewKindle() {
+      kindles.push({
+        id: currentKindleId++,
+        color: '#5f7467',
+        hasTitle: true,
+        title: t('default_chapter'),
+        hasAuthor: false,
+        author: "",
+        authorPosition: "left",
+        hasLines: true,
+        linesStyle: "below",
+        text: t('default_new_text'),
+        fontSize: "7.2"
+      });
+      renderKindles();
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+    }
+
+    function duplicateKindle(id) {
+      const original = kindles.find(item => item.id === id);
+      if (original) {
+        const copy = JSON.parse(JSON.stringify(original));
+        copy.id = currentKindleId++;
+        kindles.push(copy);
+        renderKindles();
+      }
+    }
+
+    function removeKindle(id) {
+      if (kindles.length <= 1) {
+        alert(t('alert_delete'));
+        return;
+      }
+      kindles = kindles.filter(item => item.id !== id);
+      renderKindles();
+    }
+
+    // ==========================================================
+    // EXPORTAR / IMPORTAR CONFIGURAÇÃO (JSON)
+    // ==========================================================
+    function exportConfig() {
+      const config = {
+        kindles: kindles,
+        currentKindleId: currentKindleId,
+        lang: currentLang,
+        theme: currentTheme
+      };
+      const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      const date = new Date().toISOString().slice(0, 10);
+      a.download = `minikindle-config-${date}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function importConfig(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const config = JSON.parse(e.target.result);
+          if (!config || !Array.isArray(config.kindles)) {
+            alert('Arquivo de configuração inválido.');
+            return;
+          }
+          kindles = config.kindles;
+          currentKindleId = config.currentKindleId || (Math.max(0, ...kindles.map(k => k.id)) + 1);
+          if (config.lang && i18n[config.lang]) {
+            currentLang = config.lang;
+            document.getElementById('lang-select').value = currentLang;
+          }
+          if (config.theme) {
+            currentTheme = config.theme;
+            document.getElementById('theme-select').value = currentTheme;
+            applyTheme(currentTheme);
+          }
+          renderKindles();
+        } catch (err) {
+          alert(t('alert_import_error') + err.message);
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function addSampleTemplates() {
+      const dict = i18n[currentLang] || i18n['pt-BR'];
+      const quotes = dict.samples || i18n['pt-BR'].samples;
+
+      quotes.forEach(q => {
+        kindles.push({
+          id: currentKindleId++,
+          color: ['#5f7467', '#252629', '#3c4c5a', '#7a7387'][Math.floor(Math.random() * 4)],
+          hasTitle: true,
+          title: q.title,
+          hasAuthor: q.hasAuthor || false,
+          author: q.author || "",
+          authorPosition: q.authorPosition || "left",
+          hasLines: q.hasLines,
+          linesStyle: "below",
+          text: q.text,
+          fontSize: "7.2"
+        });
+      });
+      renderKindles();
+    }
+
+    function escapeHtml(string) {
+      if (!string) return '';
+      return String(string)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ==========================================================
+    // IMPRESSÃO E GERAÇÃO DO GABARITO (PDF / PRINT)
+    // ==========================================================
+    function triggerPrint() {
+      const printGrid = document.getElementById('print-tags-grid');
+      printGrid.innerHTML = '';
+
+      kindles.forEach(k => {
+        const tag = document.createElement('div');
+        tag.className = 'print-tag';
+        tag.innerHTML = `
+          ${k.hasTitle ? `<div class="print-tag-title">${escapeHtml(k.title)}</div>` : ''}
+          ${k.hasAuthor ? `<div class="print-tag-author" style="font-size: ${getPrintPtSize(k.fontSize)}; text-align: ${k.authorPosition === 'right' ? 'right' : 'left'}; margin-bottom: 0.8mm; font-weight: 700;">${escapeHtml(k.author)}</div>` : ''}
+          <div class="print-tag-body">
+            <div class="print-tag-text" style="font-size: ${getPrintPtSize(k.fontSize)};">
+              ${escapeHtml(k.text)}
+            </div>
+            ${k.hasLines ? `
+              <div class="print-pauta-container ${k.linesStyle === 'full' ? 'full-pauta' : ''}">
+                ${generatePautaLinesHtml('print-pauta-line', 12)}
+              </div>
+            ` : ''}
+          </div>
+        `;
+        printGrid.appendChild(tag);
+      });
+
+      window.print();
+    }
+
+    function getPrintPtSize(screenPx) {
+      const map = {
+        "6.5": "4.2pt",
+        "7.2": "4.8pt",
+        "8.0": "5.4pt",
+        "9.0": "6.0pt"
+      };
+      return map[screenPx] || "4.8pt";
+    }
+
+    // ==========================================================
+    // VISTA 3D INTERATIVA (THREE.JS)
+    // ==========================================================
+    let scene, camera, renderer, controls, kindleMesh;
+    let threeInitialized = false;
+
+    function initThreeJS() {
+      const container = document.getElementById('threejs-canvas-container');
+      const width = container.clientWidth || 580;
+      const height = 420;
+
+      scene = new THREE.Scene();
+      camera = new THREE.PerspectiveCamera(40, width / height, 0.1, 1000);
+      camera.position.set(0, -10, 85);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      renderer.setSize(width, height);
+      renderer.setPixelRatio(window.devicePixelRatio);
+      renderer.shadowMap.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      controls = new THREE.OrbitControls(camera, renderer.domElement);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.05;
+
+      const ambientLight = new THREE.AmbientLight(0xffffff, 0.75);
+      scene.add(ambientLight);
+
+      const dirLight = new THREE.DirectionalLight(0xffffff, 0.9);
+      dirLight.position.set(20, 40, 50);
+      dirLight.castShadow = true;
+      scene.add(dirLight);
+
+      const rimLight = new THREE.DirectionalLight(0x99bbff, 0.4);
+      rimLight.position.set(-30, -30, 20);
+      scene.add(rimLight);
+
+      threeInitialized = true;
+      animate();
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (controls) controls.update();
+      if (renderer && scene && camera) renderer.render(scene, camera);
+    }
+
+    function createKindle3DModel(kindleData) {
+      if (kindleMesh) scene.remove(kindleMesh);
+
+      const group = new THREE.Group();
+
+      const W = 38;
+      const H = 55;
+      const T = 3.6;
+      const R = 3.0;
+      const bevel = 0.4;
+
+      // 1. Corpo com cantos arredondados e furo da argola
+      const shape = new THREE.Shape();
+      const x0 = -W/2, y0 = -H/2;
+      shape.moveTo(x0 + R, y0);
+      shape.lineTo(x0 + W - R, y0);
+      shape.quadraticCurveTo(x0 + W, y0, x0 + W, y0 + R);
+      shape.lineTo(x0 + W, y0 + H - R);
+      shape.quadraticCurveTo(x0 + W, y0 + H, x0 + W - R, y0 + H);
+      shape.lineTo(x0 + R, y0 + H);
+      shape.quadraticCurveTo(x0, y0 + H, x0, y0 + H - R);
+      shape.lineTo(x0, y0 + R);
+      shape.quadraticCurveTo(x0, y0, x0 + R, y0);
+
+      // Furo do chaveiro no topo esquerdo (diâmetro 3.5mm)
+      const holePath = new THREE.Path();
+      const holeX = x0 + 5.2;
+      const holeY = y0 + H - 4.8;
+      holePath.absarc(holeX, holeY, 1.75, 0, Math.PI * 2, true);
+      shape.holes.push(holePath);
+
+      const extrudeSettings = {
+        depth: T,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: bevel,
+        bevelThickness: bevel
+      };
+
+      const geometry = new THREE.ExtrudeGeometry(shape, extrudeSettings);
+      geometry.center();
+
+      const bodyMat = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(kindleData.color),
+        roughness: 0.5,
+        metalness: 0.05
+      });
+
+      const body = new THREE.Mesh(geometry, bodyMat);
+      body.castShadow = true;
+      body.receiveShadow = true;
+      group.add(body);
+
+      // Cota Z exata da face frontal do corpo (após geometry.center)
+      const frontZ = (T / 2) + bevel;
+
+      // 2. Tela Recuada (Rebaixo com a textura da página impressa)
+      const screenW = 30.0;
+      const screenH = 35.0;
+      const screenGeom = new THREE.PlaneGeometry(screenW, screenH);
+      
+      const screenTexture = generatePageCanvasTexture(kindleData);
+      const screenMat = new THREE.MeshBasicMaterial({
+        map: screenTexture,
+        polygonOffset: true,
+        polygonOffsetFactor: -1,
+        polygonOffsetUnits: -1,
+        side: THREE.FrontSide
+      });
+
+      const screenMesh = new THREE.Mesh(screenGeom, screenMat);
+      screenMesh.position.set(0, 1.5, frontZ + 0.03);
+      group.add(screenMesh);
+
+      // 3. Logo "kindle" no queixo inferior
+      const logoW = 20.0;
+      const logoH = 5.5;
+      const logoGeom = new THREE.PlaneGeometry(logoW, logoH);
+      const logoTexture = generateKindleLogoTexture();
+      const logoMat = new THREE.MeshBasicMaterial({
+        map: logoTexture,
+        transparent: true,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        side: THREE.FrontSide
+      });
+
+      const logoMesh = new THREE.Mesh(logoGeom, logoMat);
+      logoMesh.position.set(0, -21.2, frontZ + 0.04);
+      group.add(logoMesh);
+
+      kindleMesh = group;
+      scene.add(kindleMesh);
+    }
+
+    function generatePageCanvasTexture(k) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 600;
+      canvas.height = 700;
+      const ctx = canvas.getContext('2d');
+
+      // Escala física: card pocket 120px = 30mm (1px card = 0,25mm); canvas 600px = 30mm (1px canvas = 0,05mm)
+      // → 1 px do card = 5 px do canvas. Fonte no canvas = fontSize × 5 para bater com o tamanho real do card.
+      const baseFontSize = parseFloat(k.fontSize) || 7.2;
+      const scale = baseFontSize / 7.2; // escala relativa ao padrão 7.2pt
+      const canvasPxPerCardPx = 5;
+
+      const bodyFontPx = baseFontSize * canvasPxPerCardPx;      // texto do corpo (igual ao card)
+      const titleFontPx = 11 * canvasPxPerCardPx;               // título (11px no card)
+      const authorFontPx = baseFontSize * canvasPxPerCardPx;    // autor (igual ao card)
+      const lineHeight = baseFontSize * 1.35 * canvasPxPerCardPx; // line-height 1.35 do card
+
+      // Moldura externa escura simulando a cavidade / rebaixo de 1.0mm
+      ctx.fillStyle = '#1e2229';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Folha branca colada dentro da cavidade
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(8, 8, canvas.width - 16, canvas.height - 16);
+
+      // Sombra suave do rebaixo ao redor da folha
+      ctx.strokeStyle = 'rgba(0, 0, 0, 0.35)';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(8, 8, canvas.width - 16, canvas.height - 16);
+
+      let currentY = 60 * scale;
+
+      // Título
+      if (k.hasTitle) {
+        ctx.fillStyle = '#000000';
+        ctx.font = 'bold ' + titleFontPx + 'px "Literata", "Georgia", serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(k.title || t('default_chapter'), canvas.width / 2, currentY);
+        currentY += 45 * scale;
+      }
+
+      // Autor
+      if (k.hasAuthor && k.author) {
+        ctx.fillStyle = '#111111';
+        ctx.font = 'bold ' + authorFontPx + 'px "Literata", "Georgia", serif';
+        ctx.textAlign = k.authorPosition === 'right' ? 'right' : 'left';
+        const authorX = k.authorPosition === 'right' ? canvas.width - 45 : 45;
+        ctx.fillText(k.author, authorX, currentY + 12 * scale);
+        currentY += 30 * scale;
+      }
+
+      // Texto do Livro
+      ctx.fillStyle = '#111111';
+      ctx.font = bodyFontPx + 'px "Literata", "Georgia", serif';
+      ctx.textAlign = 'left';
+
+      const maxWidth = canvas.width - 90;
+      const endY = wrapCanvasText(ctx, k.text, 45, currentY + 15 * scale, maxWidth, lineHeight, 630 * scale);
+
+      // Pauta (Linhas no Canvas 3D)
+      if (k.hasLines) {
+        ctx.strokeStyle = '#222222';
+        ctx.lineWidth = 2.4;
+        const startY = (k.linesStyle === 'full') ? (70 * scale) : (endY + 28 * scale);
+        const lineSpacing = 38 * scale;
+        const bottomLimit = canvas.height - 35;
+        for (let y = startY; y < bottomLimit; y += lineSpacing) {
+          ctx.beginPath();
+          ctx.moveTo(40, y);
+          ctx.lineTo(canvas.width - 40, y);
+          ctx.stroke();
+        }
+      }
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    function generateKindleLogoTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 400;
+      canvas.height = 110;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const text = "kindle";
+      ctx.font = '900 52px "Arial Black", "Amazon Ember", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+
+      // Sombra para efeito de baixo-relevo (deboss)
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.75)';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 - 1);
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 2);
+
+      // Texto principal escuro
+      ctx.fillStyle = 'rgba(15, 17, 20, 0.9)';
+      ctx.fillText(text, canvas.width / 2, canvas.height / 2);
+
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.needsUpdate = true;
+      return texture;
+    }
+
+    function wrapCanvasText(ctx, text, x, y, maxWidth, lineHeight, maxY = 630) {
+      if (!text) return y;
+      const words = text.split(' ');
+      let line = '';
+      let currentY = y;
+
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + ' ';
+        const metrics = ctx.measureText(testLine);
+        const testWidth = metrics.width;
+        if (testWidth > maxWidth && n > 0) {
+          ctx.fillText(line, x, currentY);
+          line = words[n] + ' ';
+          currentY += lineHeight;
+          if (currentY > maxY) break;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, x, currentY);
+      return currentY;
+    }
+
+    function open3DModal(id) {
+      const k = kindles.find(item => item.id === id);
+      if (!k) return;
+
+      const modal = document.getElementById('modal-3d');
+      modal.classList.add('open');
+
+      setTimeout(() => {
+        const container = document.getElementById('threejs-canvas-container');
+        const width = container.clientWidth || 580;
+        const height = 420;
+
+        if (!threeInitialized) {
+          initThreeJS();
+        } else if (renderer && camera) {
+          camera.aspect = width / height;
+          camera.updateProjectionMatrix();
+          renderer.setSize(width, height);
+        }
+
+        createKindle3DModel(k);
+        if (controls) controls.reset();
+      }, 60);
+    }
+
+    function close3DModal() {
+      document.getElementById('modal-3d').classList.remove('open');
+    }
+
+    // Inicialização ao carregar o DOM
+    window.addEventListener('DOMContentLoaded', init);
+  </script>
+
+  <!-- Footer / Attribution -->
+  <footer style="margin-top: 32px; padding: 20px 28px; border-top: 1px solid var(--border); text-align: center; font-size: 0.8rem; color: var(--text-muted); background: var(--bg-card);">
+    Editado a partir do modelo original criado por <br>
+    <strong>Ricardo Teixeira</strong> — <br>
+    <a href="https://www.printables.com/model/1931008-mini-kindle-book-club-keychain/files" target="_blank" rel="noopener" style="color: var(--primary); text-decoration: underline;">printables.com/model/1931008-mini-kindle-book-club-keychain/files</a><br>
+    Esta versão adiciona novas opções ao gerador original.
+  </footer>
+</body>
+</html>
