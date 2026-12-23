@@ -2,6 +2,8 @@
 
 Página única para gerar e imprimir os cartões (gabarito 30 × 35 mm) dos chaveiros Mini Kindle.
 
+🌐 **Online:** https://senitram666.github.io/mini-kindle/
+
 ## O que faz
 
 - Edita título, autor, texto da página, tamanho da fonte e estilo da pauta de cada exemplar.
@@ -12,7 +14,7 @@ Página única para gerar e imprimir os cartões (gabarito 30 × 35 mm) dos chav
 
 ## Como usar
 
-Abra o `kindle.html` no navegador (funciona direto do arquivo ou hospedado na rede local).  
+Abra o `index.html` no navegador (ou acesse https://senitram666.github.io/mini-kindle/).  
 No celular, cole o JSON recebido por mensagem no botão "Colar"; se a leitura direta da área de transferência for bloqueada, aparece uma caixa de texto para colar manualmente.
 
 ## Créditos
